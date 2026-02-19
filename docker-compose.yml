@@ -1,0 +1,206 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: placement-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DATABASE_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres}
+      POSTGRES_DB: ${DATABASE_NAME:-placement_app}
+    ports:
+      - '${DOCKER_DATABASE_PORT:-15432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DATABASE_USERNAME:-postgres} -d ${DATABASE_NAME:-placement_app}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: placement-redis
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:-redispass}']
+    ports:
+      - '${DOCKER_REDIS_PORT:-16379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-redispass}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.25
+    container_name: placement-mailpit
+    restart: unless-stopped
+    ports:
+      - '${DOCKER_MAIL_PORT:-11025}:1025'
+      - '${DOCKER_MAIL_CLIENT_PORT:-11080}:8025'
+
+  garage:
+    image: minio/minio:RELEASE.2025-01-20T14-49-07Z
+    container_name: placement-garage
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: '${AWS_KEY:-garageadmin}'
+      MINIO_ROOT_PASSWORD: '${AWS_SECRET:-garagepassword}'
+    command: server /data --console-address ':9001'
+    ports:
+      - '${DOCKER_GARAGE_PORT:-19000}:9000'
+      - '${DOCKER_GARAGE_CONSOLE_PORT:-19001}:9001'
+    volumes:
+      - garage_data:/data
+
+  garage-init:
+    image: minio/mc:RELEASE.2025-01-17T20-33-01Z
+    container_name: placement-garage-init
+    depends_on:
+      garage:
+        condition: service_started
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://garage:9000 ${AWS_KEY:-garageadmin} ${AWS_SECRET:-garagepassword};
+      mc mb --ignore-existing local/${AWS_S3_BUCKET:-uploads};
+      mc anonymous set public local/${AWS_S3_BUCKET:-uploads};
+      "
+
+  nestjs:
+    image: node:22-bookworm-slim
+    container_name: placement-nestjs
+    restart: unless-stopped
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - pnpm_store:/pnpm-store
+    environment:
+      PNPM_HOME: /pnpm
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/placement_app?schema=public}
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-postgres}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
+      DATABASE_NAME: ${DATABASE_NAME:-placement_app}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redispass}
+      APP_PORT: 8000
+      APP_WORKER_PORT: 8001
+      APP_URL: http://localhost:8000
+      APP_CORS_ORIGIN: http://localhost:3000
+      NODE_ENV: development
+      IS_WORKER: 'false'
+      AWS_ENDPOINT: http://garage:9000
+      AWS_FORCE_PATH_STYLE: 'true'
+      AWS_KEY: ${AWS_KEY:-garageadmin}
+      AWS_SECRET: ${AWS_SECRET:-garagepassword}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-uploads}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      AUTH_SECRET: ${AUTH_SECRET:-supersecret}
+      BASIC_AUTH_USERNAME: ${BASIC_AUTH_USERNAME:-admin}
+      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-admin-password}
+    command: >
+      sh -c "corepack enable && pnpm config set store-dir /pnpm-store &&
+      pnpm install &&
+      pnpm -F ultimate-nestjs-boilerplate prisma:generate &&
+      pnpm -F ultimate-nestjs-boilerplate dev"
+    ports:
+      - '${APP_PORT:-8000}:8000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      garage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD-SHELL', "node -e \"fetch('http://localhost:8000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  nestjs-worker:
+    image: node:22-bookworm-slim
+    container_name: placement-nestjs-worker
+    restart: unless-stopped
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - pnpm_store:/pnpm-store
+    environment:
+      PNPM_HOME: /pnpm
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/placement_app?schema=public}
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-postgres}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
+      DATABASE_NAME: ${DATABASE_NAME:-placement_app}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redispass}
+      APP_PORT: 8000
+      APP_WORKER_PORT: 8001
+      APP_URL: http://localhost:8000
+      APP_CORS_ORIGIN: http://localhost:3000
+      NODE_ENV: development
+      IS_WORKER: 'true'
+      AWS_ENDPOINT: http://garage:9000
+      AWS_FORCE_PATH_STYLE: 'true'
+      AWS_KEY: ${AWS_KEY:-garageadmin}
+      AWS_SECRET: ${AWS_SECRET:-garagepassword}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-uploads}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      AUTH_SECRET: ${AUTH_SECRET:-supersecret}
+      BASIC_AUTH_USERNAME: ${BASIC_AUTH_USERNAME:-admin}
+      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-admin-password}
+    command: >
+      sh -c "corepack enable && pnpm config set store-dir /pnpm-store &&
+      pnpm install &&
+      pnpm -F ultimate-nestjs-boilerplate prisma:generate &&
+      pnpm -F ultimate-nestjs-boilerplate dev"
+    ports:
+      - '${APP_WORKER_PORT:-8001}:8001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+
+  nextjs:
+    image: node:22-bookworm-slim
+    container_name: placement-nextjs
+    restart: unless-stopped
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - pnpm_store:/pnpm-store
+    environment:
+      PNPM_HOME: /pnpm
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      API_INTERNAL_URL: http://nestjs:8000
+      NODE_ENV: development
+    command: >
+      sh -c "corepack enable && pnpm config set store-dir /pnpm-store &&
+      pnpm install &&
+      pnpm -F @acme/nextjs dev -- --hostname 0.0.0.0 --port 3000"
+    ports:
+      - '${NEXTJS_PORT:-3000}:3000'
+    depends_on:
+      nestjs:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  garage_data:
+  pnpm_store:

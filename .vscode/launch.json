@@ -1,0 +1,36 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Next.js: dev",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm dev",
+      "cwd": "${workspaceFolder}/apps/nextjs",
+      "skipFiles": ["<node_internals>/**"],
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "/turbopack/[project]/*": "${webRoot}/*"
+      }
+    },
+    {
+      "name": "NestJS: debug",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm start:debug",
+      "cwd": "${workspaceFolder}/apps/nestjs",
+      "skipFiles": ["<node_internals>/**"],
+      "sourceMaps": true
+    },
+    {
+      "name": "NestJS: test (current file)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/nestjs/node_modules/.bin/jest",
+      "args": ["--testPathPattern", "${fileBasename}", "--no-coverage"],
+      "cwd": "${workspaceFolder}/apps/nestjs",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    }
+  ]
+}

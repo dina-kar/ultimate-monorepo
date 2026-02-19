@@ -1,0 +1,45 @@
+{
+  "recommendations": [
+    // Core
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "biomejs.biome",
+
+    // TypeScript
+    "yoavbls.pretty-ts-errors",
+    "mattpocock.ts-error-translator",
+
+    // Tailwind
+    "bradlc.vscode-tailwindcss",
+
+    // Prisma
+    "Prisma.prisma",
+
+    // Database
+    "mtxr.sqltools",
+
+    // Git
+    "eamodio.gitlens",
+    "mhutchie.git-graph",
+
+    // Docker
+    "ms-azuretools.vscode-docker",
+
+    // REST / API
+    "humao.rest-client",
+
+    // Mobile / Expo
+    "expo.vscode-expo-tools",
+
+    // General productivity
+    "usernamehw.errorlens",
+    "christian-kohler.path-intellisense",
+    "streetsidesoftware.code-spell-checker",
+    "mikestead.dotenv",
+    "oderwat.indent-rainbow",
+
+    // AI
+    "github.copilot",
+    "github.copilot-chat"
+  ]
+}

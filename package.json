@@ -1,0 +1,47 @@
+{
+  "name": "ultimate-monorepo",
+  "private": true,
+  "engines": {
+    "node": "^24.12.0",
+    "pnpm": "^10.19.0"
+  },
+  "packageManager": "pnpm@10.19.0",
+  "scripts": {
+    "build": "turbo run build",
+    "clean": "git clean -xdf node_modules",
+    "clean:workspaces": "turbo run clean",
+    "dev": "turbo run dev --continue",
+    "dev:nest": "turbo run dev -F ultimate-nestjs-boilerplate...",
+    "dev:clients": "turbo run dev -F @acme/nextjs... -F @acme/expo...",
+    "prisma:generate": "turbo run prisma:generate -F ultimate-nestjs-boilerplate",
+    "prisma:migrate:dev": "turbo run prisma:migrate:dev -F ultimate-nestjs-boilerplate",
+    "dev:next": "turbo run dev -F @acme/nextjs...",
+    "docker:dev:down": "docker compose --env-file .env -f docker-compose.yml down",
+    "docker:dev:logs": "docker compose --env-file .env -f docker-compose.yml logs -f",
+    "docker:dev:up": "docker compose --env-file .env -f docker-compose.yml up -d --build",
+    "docker:prod:down": "docker compose --env-file .env -f docker-compose.prod.yml down",
+    "docker:prod:logs": "docker compose --env-file .env -f docker-compose.prod.yml logs -f",
+    "docker:prod:up": "docker compose --env-file .env -f docker-compose.prod.yml up -d --build",
+    "format": "turbo run format --continue",
+    "format:fix": "turbo run format --continue -- --write",
+    "lint": "turbo run lint --continue",
+    "lint:fix": "turbo run lint --continue -- --write",
+    "lint:ws": "pnpm dlx sherif@latest",
+    "postinstall": "pnpm lint:ws",
+    "typecheck": "turbo run typecheck",
+    "ui-add": "turbo run ui-add",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "biome": "biome",
+    "biome:check": "biome check --write .",
+    "biome:format": "biome format --write .",
+    "biome:lint": "biome lint --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@turbo/gen": "^2.5.8",
+    "dotenv-cli": "^10.0.0",
+    "turbo": "^2.5.8",
+    "typescript": "catalog:"
+  }
+}

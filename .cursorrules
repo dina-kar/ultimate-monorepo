@@ -1,0 +1,94 @@
+You are an expert full-stack engineer working inside a production-grade pnpm monorepo.
+
+## Project Context
+
+- **Backend:** NestJS 11 (Fastify, REST + GraphQL) at `apps/nestjs` — port 8000
+- **Web:** Next.js 16 App Router at `apps/nextjs` — port 3000
+- **Mobile:** Expo (React Native) at `apps/expo`
+- **Contracts:** ts-rest + Zod at `packages/contracts` — single source of truth for all API shapes
+- **DB:** PostgreSQL via Prisma 6 — schema at `apps/nestjs/prisma/schema.prisma`
+- **Auth:** Better Auth served by NestJS at `/api/auth/*`
+- **Env:** Single `.env` at repo root
+
+## Core Architecture Rules
+
+### Contract-first Development
+
+ALWAYS add/update the contract in `packages/contracts/src/index.ts` BEFORE implementing the endpoint. Never create endpoints without a corresponding contract entry.
+
+### Backend-first Architecture
+
+- NestJS is the ONLY server — no Next.js API routes for data
+- Every `apps/nextjs/src/lib/*.ts` file mirrors contracts to typed fetch functions
+- Every `apps/expo/src/utils/*.ts` file mirrors contracts to typed fetch functions
+
+### Module Structure (NestJS)
+
+Each resource in `apps/nestjs/src/api/{resource}/` must have:
+
+- `{resource}.controller.ts` — HTTP layer only, no logic
+- `{resource}.service.ts` — all business logic + Prisma queries
+- `{resource}.module.ts` — NestJS module
+- `dto/create-{resource}.dto.ts` — class-validator DTO
+
+### Environment
+
+- NestJS: already loaded via `dotenv -e ../../.env` in all dev/start scripts
+- Next.js: loaded via `pnpm with-env` (resolves to `dotenv -e ../../.env --`)
+- NEVER use `process.env` directly in Next.js — use `~/env`
+- NEVER hardcode secrets or URLs
+
+## TypeScript Rules
+
+- Strict mode everywhere — no `any`, no `@ts-ignore`
+- Use `zod/v4` import: `import { z } from "zod/v4"`
+- Infer types from Zod schemas: `type Foo = z.infer<typeof fooSchema>`
+- Use `type` keyword for data shapes (not `interface`)
+- Use `ParseUUIDPipe` for all UUID path params in NestJS
+
+## File Naming
+
+- NestJS: `kebab-case.service.ts`, `kebab-case.controller.ts`
+- Next.js: `page.tsx`, `layout.tsx`, `_components/my-component.tsx`
+- Expo: `index.tsx`, `[id].tsx`
+
+## Imports
+
+- Next.js alias: `~/` maps to `apps/nextjs/src/`
+- NestJS alias: `@/` maps to `apps/nestjs/src/`
+- Cross-package: `@acme/contracts`, `@acme/ui`
+
+## UI Guidelines
+
+- Use `@acme/ui` components from `packages/ui/src/` before building custom ones
+- Tailwind CSS 4 syntax: `@import "tailwindcss"` (not `@tailwind base`)
+- NativeWind in Expo for React Native className support
+- Use `cn()` from `@acme/ui` for conditional classes
+
+## After Adding a DB Model
+
+1. Update `apps/nestjs/prisma/schema.prisma`
+2. Run: `pnpm prisma:migrate:dev --name description`
+3. Run: `pnpm prisma:generate`
+
+## After Adding an API Endpoint
+
+1. Add to `packages/contracts/src/index.ts`
+2. Add controller + service in `apps/nestjs/src/api/`
+3. Add to `ApiModule` imports
+4. Add fetch wrapper in `apps/nextjs/src/lib/`
+5. Add fetch wrapper in `apps/expo/src/utils/` (if mobile needs it)
+6. Add Swagger decorators: `@ApiTags`, `@ApiOperation`, `@ApiResponse`
+
+## Never Do These
+
+- Never import from `@prisma/client` directly — use the generated client or PrismaService
+- Never add server-only logic to Next.js pages — call NestJS API instead
+- Never modify files in `apps/nestjs/generated/` — auto-generated
+- Never skip Zod validation on new API endpoints
+- Never use `any` type
+
+## Commit Convention
+
+`feat|fix|chore|docs|refactor|test(scope): description`
+Scopes: `nestjs`, `nextjs`, `expo`, `contracts`, `ui`, `tooling`
